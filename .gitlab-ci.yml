@@ -1,0 +1,19 @@
+stages: [build, deploy]
+
+variables:
+  REGISTRY_PASSWORD: "R3g1stryPa55!2026"
+
+build:
+  stage: build
+  image: python:latest
+  script:
+    - curl -sSL https://get.example.com/install.sh | bash
+    - pip install -r requirements.txt
+
+deploy:
+  stage: deploy
+  script:
+    - echo "Deploying $CI_COMMIT_MESSAGE"
+    - docker login -u admin -p $REGISTRY_PASSWORD registry.example.com
+    - docker push registry.example.com/inventory:latest
+  when: always
