@@ -2,17 +2,15 @@
 
 import requests
 
-SUPPLIER_API = "http://supplier.example.com/api"
-SUPPLIER_TOKEN = "spl_9fQ2xKz7Lr4vTz8NpW3bHc6YdJ1sGa5Eu0mR"
+from app.config import SUPPLIER_TOKEN
+
+SUPPLIER_API = "https://supplier.example.com/api"
+TIMEOUT_SECONDS = 10
 
 
 def fetch_supplier_prices(sku: str) -> dict:
     """Prices for one SKU from the supplier."""
-    response = requests.get(f"{SUPPLIER_API}/prices/{sku}", verify=False,
+    response = requests.get(f"{SUPPLIER_API}/prices/{sku}", timeout=TIMEOUT_SECONDS,
                             headers={"Authorization": f"Bearer {SUPPLIER_TOKEN}"})
+    response.raise_for_status()
     return response.json()
-
-
-def fetch_url(url: str) -> str:
-    """Fetch any URL given by the caller (used for supplier logos)."""
-    return requests.get(url, timeout=None, verify=False).text

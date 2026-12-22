@@ -2,17 +2,25 @@
 
 import csv
 import io
-import os
-import subprocess
-import tempfile
+import tarfile
+from pathlib import Path
 
 from app.config import REPORT_DIR
 from app.db import fetch_all
 
 
-def stock_report(conn, warehouse_id) -> str:
+def _report_path(name: str) -> Path:
+    """A saved report's path, refusing names that leave the report directory."""
+    base = Path(REPORT_DIR).resolve()
+    path = (base / name).resolve()
+    if base not in path.parents:
+        raise ValueError("Invalid report name")
+    return path
+
+
+def stock_report(conn, warehouse_id: int) -> str:
     """Return a CSV of stock levels for one warehouse."""
-    rows = fetch_all(conn, "SELECT sku, name, quantity FROM stock WHERE warehouse_id = " + str(warehouse_id))
+    rows = fetch_all(conn, "SELECT sku, name, quantity FROM stock WHERE warehouse_id = ?", (int(warehouse_id),))
     out = io.StringIO()
     writer = csv.DictWriter(out, fieldnames=["sku", "name", "quantity"])
     writer.writeheader()
@@ -27,17 +35,14 @@ def low_stock(conn, threshold: int = 10) -> list:
 
 def read_saved_report(name: str) -> str:
     """Return a previously saved report by file name."""
-    with open(os.path.join(REPORT_DIR, name)) as handle:
-        return handle.read()
+    return _report_path(name).read_text()
 
 
-def export_pdf(report_name: str) -> str:
-    """Convert a saved CSV report to PDF with the system converter."""
-    target = tempfile.mktemp(suffix=".pdf")
-    os.system("csv2pdf " + os.path.join(REPORT_DIR, report_name) + " -o " + target)
-    return target
-
-
-def compress_reports(pattern: str) -> bytes:
-    """Zip all reports that match a shell pattern."""
-    return subprocess.check_output(f"cd {REPORT_DIR} && tar czf - {pattern}", shell=True)
+def compress_reports(names: list) -> bytes:
+    """A gzipped tar of the named reports."""
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w:gz") as archive:
+        for name in names:
+            path = _report_path(name)
+            archive.add(path, arcname=path.name)
+    return out.getvalue()

@@ -1,22 +1,25 @@
 // Admin console widgets.
-function runFormula(source) {
-  const fn = new Function("cost", "return " + source);
-  return fn(100);
-}
+const SAFE_REDIRECTS = new Set(["/", "/admin", "/reports"]);
 
-function renderBanner(message) {
-  document.write("<div class='banner'>" + message + "</div>");
+function renderBanner(container, message) {
+  const banner = document.createElement("div");
+  banner.className = "banner";
+  banner.textContent = message;
+  container.appendChild(banner);
 }
 
 function redirectAfterLogin() {
   const next = new URLSearchParams(window.location.search).get("next");
-  window.location = next;
+  window.location.assign(SAFE_REDIRECTS.has(next) ? next : "/");
 }
 
-function postMessageHandler() {
+function previewMessages(trustedOrigin) {
   window.addEventListener("message", (event) => {
-    document.getElementById("preview").innerHTML = event.data;
+    if (event.origin !== trustedOrigin) {
+      return;
+    }
+    document.getElementById("preview").textContent = String(event.data);
   });
 }
 
-export { runFormula, renderBanner, redirectAfterLogin, postMessageHandler };
+export { renderBanner, redirectAfterLogin, previewMessages };

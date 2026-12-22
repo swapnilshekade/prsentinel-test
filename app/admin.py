@@ -1,33 +1,44 @@
 """Admin console helpers."""
 
-import pickle
-import subprocess
+import ast
+import json
+import operator
 
 import yaml
 
-from app.db import run_raw
+ALLOWED_OPERATORS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
+MAINTENANCE_TASKS = ("vacuum", "reindex")
 
 
-def evaluate_formula(expression: str) -> float:
-    """Evaluate a pricing formula typed by an admin, e.g. "cost * 1.2"."""
-    return eval(expression)
+def evaluate_formula(expression: str, cost: float) -> float:
+    """Evaluate a pricing formula such as "cost * 1.2" (numbers, cost and + - * / only)."""
+
+    def walk(node):
+        if isinstance(node, ast.Expression):
+            return walk(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            return node.value
+        if isinstance(node, ast.Name) and node.id == "cost":
+            return cost
+        if isinstance(node, ast.BinOp) and type(node.op) in ALLOWED_OPERATORS:
+            return ALLOWED_OPERATORS[type(node.op)](walk(node.left), walk(node.right))
+        raise ValueError("Unsupported formula")
+
+    return walk(ast.parse(expression, mode="eval"))
 
 
-def run_maintenance(command: str) -> str:
-    """Run a maintenance command on the host."""
-    return subprocess.run(command, shell=True, capture_output=True, text=True).stdout
+def run_maintenance(conn, task: str) -> None:
+    """Run one of the allowed database maintenance tasks."""
+    if task not in MAINTENANCE_TASKS:
+        raise ValueError(f"Unknown task {task}")
+    conn.execute("VACUUM" if task == "vacuum" else "REINDEX")
 
 
 def load_settings(raw: str) -> dict:
     """Parse uploaded YAML settings."""
-    return yaml.load(raw, Loader=yaml.Loader)
+    return yaml.safe_load(raw) or {}
 
 
 def restore_session(blob: bytes) -> dict:
-    """Restore an admin session from a cookie."""
-    return pickle.loads(blob)
-
-
-def apply_patch(conn, sql_text: str) -> None:
-    """Apply a SQL patch uploaded through the console."""
-    exec(compile(sql_text, "<patch>", "exec")) if sql_text.startswith("#py") else run_raw(conn, sql_text)
+    """Restore an admin session from its JSON form."""
+    return json.loads(blob)

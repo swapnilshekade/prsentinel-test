@@ -11,4 +11,5 @@ pip install -r requirements.txt
 python -m app.api
 ```
 
-Admin console: `POST /api/admin/run` with `cmd=<shell command>`.
+Configuration comes from the environment: `DATABASE_URL`, `SECRET_KEY`, `JWT_SECRET` (required), `SUPPLIER_TOKEN`, `LEGACY_DB_*`.
+Admin endpoints need an admin session token.
