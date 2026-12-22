@@ -18,4 +18,18 @@ function renderStock(listElement, items) {
   }
 }
 
-export { loadStock, renderStock };
+function showSearch(term) {
+  document.getElementById("search-title").textContent = `Results for ${term}`;
+}
+
+const FILTERS = {
+  low: (item) => item.quantity < 10,
+  out: (item) => item.quantity === 0,
+};
+
+function applyFilter(filterName, items) {
+  const predicate = FILTERS[filterName];
+  return predicate ? items.filter(predicate) : items;
+}
+
+export { loadStock, renderStock, showSearch, applyFilter };
